@@ -1,0 +1,15 @@
+# The Vercel command line uploads from this folder, so everything private is named here as well as in .gitignore
+/data
+/models
+/training
+.env*
+.venv
+node_modules
+__pycache__
+.pytest_cache
+frontend/dist
+frontend/public/assets/pdfjs-*
+*.db
+*.db-*
+*.pdf
+*.gguf
