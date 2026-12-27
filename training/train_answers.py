@@ -23,7 +23,7 @@ from app import tuned  # noqa: E402  the site's own prompts
 
 DATA, OUT = HERE / "data", HERE / "out" / "answer"
 BASE, REV = "Qwen/Qwen3-0.6B", "c1899de289a04d12100db370d81485cdf75e47ca"
-LONGEST = 1024  # tokens; longer examples do not fit a Mac with 8 GB
+LONGEST = 640  # tokens; longer examples push a Mac with 8 GB into swap
 
 
 def rows(part):
@@ -56,17 +56,17 @@ def train(minutes: float) -> None:
             data.append((full, len(ask)))
     print(f"{len(data)} examples fit", flush=True)
     model.freeze()
-    linear_to_lora_layers(model, 16, {"rank": 16, "scale": 2.0, "dropout": 0.0})
+    linear_to_lora_layers(model, 14, {"rank": 16, "scale": 2.0, "dropout": 0.0})
     grad_checkpoint(model.layers[0])
     model.train()
-    size, peak = 4, 1.5e-4
+    size, peak = 2, 1e-4
     data.sort(key=lambda d: len(d[0]))  # equal lengths together, so little is padding
     batches = [data[i:i + size] for i in range(0, len(data) - size + 1, size)]
     rng.shuffle(batches)
     lr = mx.array(0.0)
     opt = optim.AdamW(learning_rate=lr, weight_decay=0.01)
     step_fn = nn.value_and_grad(model, default_loss)
-    mx.set_cache_limit(1 << 30)
+    mx.set_cache_limit(256 << 20)
     start, shown, n = time.time(), 0.0, 0
     for i, batch in enumerate(batches):
         done = max(i / len(batches), (time.time() - start) / 60 / minutes)
@@ -81,7 +81,7 @@ def train(minutes: float) -> None:
         opt.update(model, grad)
         mx.eval(model.trainable_parameters(), opt.state, loss)
         shown, n = shown + loss.item(), n + 1
-        if n == 25:
+        if n == 50:
             print(f"step {i + 1}/{len(batches)}  loss {shown / n:.3f}  {time.time() - start:.0f}s  {mx.get_peak_memory() / 1e9:.1f} GB", flush=True)
             shown, n = 0.0, 0
     model.eval()

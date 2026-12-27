@@ -77,7 +77,8 @@ JOB_TIMEOUT_S = _int("JOB_TIMEOUT_S", 240 if CLOUD else 1200)
 
 SESSION_DAYS = _int("SESSION_DAYS", 14)
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1" if CLOUD else "0") == "1"
-SIGNUPS_OPEN = os.environ.get("SIGNUPS_OPEN", "1") == "1"
+# Online without a database, accounts would vanish with the container that made them, so nobody may sign up
+SIGNUPS_OPEN = os.environ.get("SIGNUPS_OPEN", "1") == "1" and (not CLOUD or bool(DB_URL))
 
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5-6")
 CLAUDE_EFFORT = os.environ.get("CLAUDE_EFFORT", "low")
