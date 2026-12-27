@@ -1,0 +1,28 @@
+[project]
+name = "pdf-analyser"
+version = "1.0.0"
+description = "Extract, search and question PDFs, with first-class support for bank statements"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.168",
+  "uvicorn[standard]>=0.58",
+  "pypdfium2>=5.16",
+  "rapidocr>=3.10",
+  "onnxruntime>=1.32",
+  "numpy",
+  "rapidfuzz>=4.0",
+  "anthropic>=2.25",
+  "tokenizers",
+  "huggingface-hub",
+  "mlx-lm>=0.32 ; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+[dependency-groups]
+dev = ["pytest", "pytest-xdist", "httpx", "reportlab", "pypdf[crypto]", "pillow"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

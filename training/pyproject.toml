@@ -1,0 +1,13 @@
+[project]
+name = "pdf-analyser-training"
+version = "1.0.0"
+description = "Fine-tunes the search and answer models used by PDF Analyser"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "torch", "sentence-transformers", "datasets", "onnx", "onnxruntime", "onnxscript", "tokenizers", "huggingface-hub",
+  "gguf", "sentencepiece",
+  "mlx-lm ; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+[tool.uv]
+package = false

@@ -1,0 +1,12 @@
+data/
+.venv/
+node_modules/
+frontend/dist/
+frontend/public/assets/pdfjs-*/
+__pycache__/
+.pytest_cache/
+.env*
+.DS_Store
+/models/
+/training/out/
+.vercel

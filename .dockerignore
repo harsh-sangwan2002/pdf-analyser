@@ -1,0 +1,11 @@
+**/.venv
+**/node_modules
+**/__pycache__
+.git
+.vercel
+.env*
+data
+models
+training
+frontend/dist
+frontend/public/assets/pdfjs-*
