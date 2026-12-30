@@ -40,10 +40,10 @@ def train(minutes: float) -> None:
         part.requires_grad_(False)
     opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=lr, weight_decay=0.01)
     model.train()
-    start, seen, step = time.time(), 0.0, 0
+    start, seen, step = time.monotonic(), 0.0, 0
     rng.shuffle(data)
     for step in range(steps):
-        done = max(step / steps, (time.time() - start) / 60 / minutes)
+        done = max(step / steps, (time.monotonic() - start) / 60 / minutes)
         if done >= 1:
             break
         for g in opt.param_groups:
@@ -67,7 +67,7 @@ def train(minutes: float) -> None:
         if step % 50 == 49:
             if device == "mps":
                 torch.mps.empty_cache()
-            print(f"step {step + 1}/{steps}  loss {seen / 50:.3f}  {time.time() - start:.0f}s", flush=True)
+            print(f"step {step + 1}/{steps}  loss {seen / 50:.3f}  {time.monotonic() - start:.0f}s", flush=True)
             seen = 0.0
     model.save(str(HERE / "out" / "search_weights"))  # first, so a failed export costs nothing
     export(model)

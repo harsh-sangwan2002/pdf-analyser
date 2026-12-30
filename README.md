@@ -43,7 +43,7 @@ Claude is used as soon as there are credentials (`ANTHROPIC_API_KEY` in `.env`, 
 
 
 
-Training data: [MultiDoc2Dial](https://doc2dial.github.io/multidoc2dial/), [Dolly 15k](https://huggingface.co/datasets/databricks/databricks-dolly-15k) (CC BY-SA 3.0) and [SQuAD 2.0](https://rajpurkar.github.io/SQuAD-explorer/) (CC BY-SA 4.0). No uploaded document is ever used for training. The base models are [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) (MIT) and [Qwen3 0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) (Apache 2.0).
+Training data: [MultiDoc2Dial](https://doc2dial.github.io/multidoc2dial/), [Dolly 15k](https://huggingface.co/datasets/databricks/databricks-dolly-15k) (CC BY-SA 3.0) and [SQuAD 2.0](https://rajpurkar.github.io/SQuAD-explorer/) (CC BY-SA 4.0). No uploaded document is ever used for training. The prepared sets can be downloaded as [training-data.zip](../../releases/tag/training-data-1). The base models are [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) (MIT) and [Qwen3 0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) (Apache 2.0).
 
 ```sh
 cd training && uv sync

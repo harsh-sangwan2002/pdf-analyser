@@ -8,6 +8,7 @@ LLAMA_SRC is the llama.cpp source folder and LLAMA_BIN the folder with its progr
 """
 import argparse
 import json
+import os
 import random
 import re
 import subprocess
@@ -36,6 +37,9 @@ def base() -> Path:
 
 
 def train(minutes: float) -> None:
+    # Short bursts on the GPU: macOS stops a program whose bursts hold up the screen
+    os.environ.setdefault("MLX_MAX_OPS_PER_BUFFER", "8")
+    os.environ.setdefault("MLX_MAX_MB_PER_BUFFER", "16")
     import mlx.core as mx
     import mlx.nn as nn
     import mlx.optimizers as optim
@@ -67,9 +71,10 @@ def train(minutes: float) -> None:
     opt = optim.AdamW(learning_rate=lr, weight_decay=0.01)
     step_fn = nn.value_and_grad(model, default_loss)
     mx.set_cache_limit(256 << 20)
-    start, shown, n = time.time(), 0.0, 0
+    OUT.mkdir(parents=True, exist_ok=True)
+    start, shown, n = time.monotonic(), 0.0, 0
     for i, batch in enumerate(batches):
-        done = max(i / len(batches), (time.time() - start) / 60 / minutes)
+        done = max(i / len(batches), (time.monotonic() - start) / 60 / minutes)
         if done >= 1:
             break
         opt.learning_rate = peak * min(1, (i + 1) / 40) * (1 - done)
@@ -82,17 +87,19 @@ def train(minutes: float) -> None:
         mx.eval(model.trainable_parameters(), opt.state, loss)
         shown, n = shown + loss.item(), n + 1
         if n == 50:
-            print(f"step {i + 1}/{len(batches)}  loss {shown / n:.3f}  {time.time() - start:.0f}s  {mx.get_peak_memory() / 1e9:.1f} GB", flush=True)
+            print(f"step {i + 1}/{len(batches)}  loss {shown / n:.3f}  {time.monotonic() - start:.0f}s  {mx.get_peak_memory() / 1e9:.1f} GB", flush=True)
             shown, n = 0.0, 0
+            mx.save_safetensors(str(OUT / "lora.safetensors"), dict(tree_flatten(model.trainable_parameters())))  # in case it is cut short
     model.eval()
     model.update_modules(tree_unflatten([(k, m.fuse()) for k, m in model.named_modules() if hasattr(m, "fuse")]))
-    OUT.mkdir(parents=True, exist_ok=True)
     save(OUT / "merged", str(src), model, tok, config, donate_model=False)
     print("saved", OUT / "merged", sum(v.size for _, v in tree_flatten(model.parameters())))
 
 
 def pack(src: Path, bin: Path) -> None:
     for name, folder in (("original", base()), ("tuned", OUT / "merged")):
+        if name == "original" and all((OUT / f"original-{kind}.gguf").exists() for kind in ("Q8_0", "Q4_K_M")):
+            continue  # it never changes
         full = OUT / f"{name}-f16.gguf"
         subprocess.run([sys.executable, str(src / "convert_hf_to_gguf.py"), str(folder), "--outtype", "f16", "--outfile", str(full)], check=True, stdout=subprocess.DEVNULL)
         for kind in ("Q8_0", "Q4_K_M"):
