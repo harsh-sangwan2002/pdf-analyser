@@ -19,7 +19,7 @@ Needs [uv](https://docs.astral.sh/uv/) and Node.js 22+. Opens on http://127.0.0.
 
 | | Runs | Good for |
 |---|---|---|
-| **Fine-tuned small model** (Qwen3 0.6B) | On any processor, through llama.cpp. Used by the live site and the Docker image | Short, direct questions, at no cost |
+| **Small model** (Qwen3 0.6B) | On any processor, through llama.cpp. Used by the live site and the Docker image | Short, direct questions, at no cost |
 | **Qwen3.5 2B** (default on Apple Silicon) | On this computer. No document text leaves it | Trying it out, a few people, private files |
 | **Claude** | Anthropic's API | Many people at once, long or difficult documents, answers you need to rely on |
 | None | | Statement questions, lookups and search still work; other questions show the closest passages |
@@ -72,8 +72,10 @@ The backend reads `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `BLOB_READ_WRITE_
 ### On your own server
 
 ```sh
-docker build -t pdf-analyser . && docker run -p 8000:8000 -v pdfdata:/data -e COOKIE_SECURE=1 pdf-analyser
+docker run -p 8000:8000 -v pdfdata:/data -e COOKIE_SECURE=1 ghcr.io/harsh-sangwan2002/pdf-analyser
 ```
+
+That image is built from the [Dockerfile](Dockerfile) on every change. To build your own: `docker build -t pdf-analyser .`
 
 Put an HTTPS proxy (Caddy, nginx, a cloud load balancer) in front, keep the `Host` header, allow uploads of `MAX_UPLOAD_MB`, and set `COOKIE_SECURE=1`. Voice input and safe sign-in both need HTTPS.
 
@@ -92,7 +94,7 @@ Email verification, password reset, and encryption of `data/` (use an encrypted 
 | `AI_QUESTIONS_PER_HOUR` | 60 | Per user, to cap Claude costs |
 | `CLAUDE_MODEL`, `CLAUDE_EFFORT` | `claude-opus-5-6`, `low` | |
 | `LOCAL_MODEL` | `1` | `0` turns the local language model off |
-| `LLAMA_SERVER`, `LOCAL_ENGINE` | | Path to llama.cpp's `llama-server`, and `tuned` to use the fine-tuned model on a Mac too |
+| `LLAMA_SERVER`, `LOCAL_ENGINE` | | Path to llama.cpp's `llama-server`, and `tuned` to use the small model on a Mac too |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | | Keep the database in Turso instead of `data/` |
 | `DATA_DIR`, `MODELS_DIR`, `HOST`, `PORT` | `data/`, `models/`, `127.0.0.1`, `8000` | |
 | `BRAIN_PORT` | `PORT` + 1 | The model process. Reachable only from this machine |
