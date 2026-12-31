@@ -36,4 +36,5 @@ jobs:
           docker run -d --name site -p 8000:8000 ghcr.io/${{ github.repository }}:latest
           for i in $(seq 60); do curl -fs localhost:8000/api/me && exit 0; sleep 1; done
           docker logs site; exit 1
-      - run: docker push ghcr.io/${{ github.repository }}:latest
+      - name: Publish it, trying again if the registry stumbles
+        run: for i in 1 2 3; do docker push ghcr.io/${{ github.repository }}:latest && exit 0; sleep 15; done; exit 1
