@@ -35,14 +35,17 @@ export function Viewer({ id, marks, target }: { id: string; marks: Mark[]; targe
 
   useEffect(() => {
     let gone = false
-    const task = pdfjs.getDocument({
-      url: `/api/documents/${id}/file`, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144,
+    const open = (whole: boolean) => pdfjs.getDocument({
+      disableRange: whole, url: `/api/documents/${id}/file`, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144,
       cMapUrl: __PDFJS__ + 'cmaps/', cMapPacked: true, standardFontDataUrl: __PDFJS__ + 'standard_fonts/', wasmUrl: __PDFJS__ + 'wasm/', iccUrl: __PDFJS__ + 'iccs/',
     })
-    task.promise.then(async d => {
-      const v = (await d.getPage(1)).getViewport({ scale: 1 })
+    let task = open(false)
+    const show = async () => {
+      const d = await task.promise, v = (await d.getPage(1)).getViewport({ scale: 1 })
       if (!gone) { setRatio(v.height / v.width); setDoc(d) }
-    }).catch(() => { if (!gone) setError(true) })
+    }
+    // if fetching it in parts fails, fetch all of it
+    show().catch(() => { if (gone) return; task.destroy(); task = open(true); return show() }).catch(() => { if (!gone) setError(true) })
     return () => { gone = true; task.destroy() }
   }, [id])
 

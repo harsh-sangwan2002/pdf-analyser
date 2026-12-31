@@ -169,3 +169,17 @@ def test_reset_requests_are_limited(site, monkeypatch):
     monkeypatch.setattr(mail, "send", lambda *a: 1 / 0)
     c = site("b@example.com")
     assert c.post("/api/forgot", json={"email": "b@example.com"}).status_code == 502
+
+
+def test_every_server_tags_a_pdf_the_same(site, tmp_path):
+    import os
+    mk.lease(tmp_path / "a.pdf")
+    c = site("a@example.com")
+    doc = put(c, tmp_path / "a.pdf")
+    work()
+    url = f"/api/documents/{doc}/file"
+    first = c.get(url)
+    os.utime(worker.file_path(1, doc), (1, 1))  # another server fetched its own copy at another time
+    part = c.get(url, headers={"Range": "bytes=100-199", "If-Range": first.headers["etag"]})
+    assert part.status_code == 206 and part.content == first.content[100:200]
+    assert c.get(url, headers={"Range": "bytes=100-199", "If-Range": first.headers["last-modified"]}).status_code == 206

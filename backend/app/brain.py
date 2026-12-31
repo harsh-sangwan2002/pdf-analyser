@@ -46,6 +46,16 @@ class Embedder:
         return (v / np.linalg.norm(v, axis=1, keepdims=True)).astype(np.float32)
 
 
+def lines(chunks):
+    """Splits a stream at newlines only. Python also counts characters such as U+2028, found in some PDFs, which cuts a JSON message in two."""
+    rest = b""
+    for chunk in chunks:
+        *whole, rest = (rest + chunk).split(b"\n")
+        yield from whole
+    if rest:
+        yield rest
+
+
 class Stopped(Exception):
     pass
 
@@ -121,10 +131,10 @@ class LocalModel(threading.Thread):
                 raise Stopped
             with http.stream("POST", "/completion", json=body) as r:
                 r.raise_for_status()
-                for line in r.iter_lines():
+                for line in lines(r.iter_bytes()):
                     if self.stopped(job):
                         raise Stopped  # closing the stream makes the server stop too
-                    if line.startswith("data: ") and (text := json.loads(line[6:]).get("content")):
+                    if line.startswith(b"data: ") and (text := json.loads(line[6:]).get("content")):
                         job.emit({"text": text})
         return answer
 

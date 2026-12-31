@@ -10,6 +10,7 @@ import re
 import time
 import uuid
 from contextlib import asynccontextmanager
+from email.utils import formatdate
 from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
@@ -323,8 +324,9 @@ def get_file(doc: dict = Depends(ready)):
         path = storage.fetch(doc["user_id"], doc["id"])
     except FileNotFoundError:
         raise HTTPException(404, "The PDF itself is missing.") from None
+    # The same tags from every server: a browser joining parts of a file refuses them when the tags differ
     return FileResponse(path, media_type="application/pdf",
-                        headers={"Cache-Control": "private, max-age=3600"})
+                        headers={"Cache-Control": "private, max-age=3600", "ETag": f'"{doc["id"]}"', "Last-Modified": formatdate(doc["created"], usegmt=True)})
 
 
 # ------------------------------------------------------------ transactions

@@ -96,3 +96,12 @@ def test_only_dependent_questions_bring_the_last_one_along():
         assert prompts.leans_back(q), q
     for q in ("Can I keep a dog?", "Who pays for repairs?", "What is the monthly rent?", "Can I list it on Airbnb?", "Who is the landlord?"):
         assert not prompts.leans_back(q), q
+
+
+def test_model_messages_survive_odd_line_separators():
+    from app.brain import lines
+    events = [{"content": "a\u2028b\u0085c\x0bd"}, {"content": "₹5"}]
+    raw = b"".join(b"data: " + json.dumps(e, ensure_ascii=False).encode() + b"\n\n" for e in events)
+    for size in (1, 7, 1000):
+        got = [json.loads(l[6:]) for l in lines(raw[i:i + size] for i in range(0, len(raw), size)) if l.startswith(b"data: ")]
+        assert got == events
