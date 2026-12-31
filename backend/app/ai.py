@@ -123,8 +123,9 @@ async def answer_local(doc: dict, meta: dict, about: dict | None, history: list[
         except httpx2.HTTPError:
             yield {"type": "status", "text": "Waking up the model"}
             await asyncio.sleep(1)
-    vec = None if meta.get("statement") else await embed(question if len(query.keywords(question)) > 2 or not history else f"{history[-1][0]} {question}")
     plain = config.engine() == "tuned"  # the fine-tuned model answers straight away; the larger one quotes first
+    alone = not history or not (prompts.leans_back(question) if plain else len(query.keywords(question)) <= 2)
+    vec = None if meta.get("statement") else await embed(question if alone else f"{history[-1][0]} {question}")
     if plain:
         system, user, shown = await run_in_threadpool(prompts.tuned_prompt, doc, meta, history, question, vec)
     else:

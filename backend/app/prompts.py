@@ -115,11 +115,20 @@ def local_prompt(doc: dict, meta: dict, about: dict | None, turns: list[tuple[st
 TUNED_CHARS = 2_400   # the fine-tuned model learned from extracts up to this long
 
 
+_LEANS = re.compile(r"^\s*(and|but|or|so|then|also|what about|how about|what if|why|how come|really|are you sure|explain|tell me more|more)\b", re.I)
+_POINTS = re.compile(r"\b(it|its|that|this|those|these|they|them|their|he|him|his|she|her|there|then|one|same)\b", re.I)
+
+
+def leans_back(question: str) -> bool:
+    """Whether a question only makes sense after the one before it: "why?", "what about a cat?", "when is that due?"."""
+    return bool(_LEANS.search(question)) and len(query.keywords(question)) <= 3 or bool(_POINTS.search(question)) and len(question.split()) <= 5
+
+
 def tuned_prompt(doc: dict, meta: dict, turns: list[tuple[str, str]], question: str, vec) -> tuple[str, str, list[dict]]:
     """The same three values as local_prompt, in the form the fine-tuned model was trained on."""
     if stmt := meta.get("statement"):
         return tuned.ANSWER, tuned.answer_user([(1, statement_digest(doc, stmt)[:4_500])], question), []
-    follow_up = len(query.keywords(question)) <= 2 and turns
+    follow_up = turns and leans_back(question)  # it was trained on single questions, so an earlier one is only added when needed
     if _sized(doc) <= TUNED_CHARS:
         hits = query.all_passages(doc["id"])
     else:

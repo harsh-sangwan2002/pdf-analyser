@@ -88,3 +88,11 @@ def test_tools_cannot_leave_the_document(store):
     assert "agreement" not in ai.run_tool("search_document", {"query": "agreement OR doc_id:d1"}, "d2", None).lower()
     with pytest.raises(ValueError):
         ai.run_tool("query_transactions", {}, "d2", None)
+
+
+def test_only_dependent_questions_bring_the_last_one_along():
+    from app import prompts
+    for q in ("Why?", "What about a cat?", "When is that due?", "and in March?", "How much is it?", "Is that allowed?"):
+        assert prompts.leans_back(q), q
+    for q in ("Can I keep a dog?", "Who pays for repairs?", "What is the monthly rent?", "Can I list it on Airbnb?", "Who is the landlord?"):
+        assert not prompts.leans_back(q), q
