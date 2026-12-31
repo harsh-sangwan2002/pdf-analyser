@@ -127,3 +127,45 @@ def test_crashed_job_is_retried_then_failed(site, tmp_path):
     assert c.get(f"/api/documents/{doc}").json()["status"] == "queued"
     worker.claim("w1"); worker.release("w1")
     assert c.get(f"/api/documents/{doc}").json()["status"] == "failed"
+
+
+def test_password_reset(site, monkeypatch):
+    from app import auth, mail
+    sent = []
+    monkeypatch.setattr(mail, "send", lambda to, subject, text: sent.append((to, text)))
+    c = site("meera@example.com")
+    other = site("ravi@example.com")
+    assert c.get("/api/me").json()["reset"] is False and c.post("/api/forgot", json={"email": "meera@example.com"}).status_code == 503
+    monkeypatch.setattr(config, "can_mail", lambda: True)
+    monkeypatch.setattr(config, "SITE_URL", "https://pdf.example")
+    nobody = c.post("/api/forgot", json={"email": "nobody@example.com"})
+    assert not sent
+    known = c.post("/api/forgot", json={"email": " Meera@Example.com "}, headers={"host": "evil.example"})
+    assert nobody.json() == known.json() and nobody.status_code == known.status_code == 200
+    to, text = sent[0]
+    link = next(w for w in text.split() if w.startswith("https://"))
+    assert to == "meera@example.com" and link.startswith("https://pdf.example/reset#")
+    token = link.split("#")[1]
+    assert not db.conn().execute("SELECT 1 FROM resets WHERE token=?", (token,)).fetchone()  # only a digest is kept
+    fresh = TestClient(c.app)
+    set_pw = lambda t, p: fresh.post("/api/reset", json={"token": t, "password": p}).status_code
+    assert set_pw("wrong", "brand new one") == 400 and set_pw(token, "short") == 422
+    assert set_pw(token, "brand new one") == 200 and set_pw(token, "and once more") == 400  # one use
+    assert fresh.get("/api/me").json()["email"] == "meera@example.com"
+    assert c.get("/api/me").json()["email"] is None and other.get("/api/me").json()["email"] == "ravi@example.com"  # old sessions end, others' do not
+    login = lambda p: TestClient(c.app).post("/api/login", json={"email": "meera@example.com", "password": p}).status_code
+    assert login("correct horse") == 401 and login("brand new one") == 200
+    c.post("/api/forgot", json={"email": "meera@example.com"})
+    monkeypatch.setattr(auth.time, "time", lambda now=auth.time.time: now() + auth.RESET_S + 1)
+    assert set_pw(sent[-1][1].split("#")[1].split()[0], "too late now") == 400
+
+
+def test_reset_requests_are_limited(site, monkeypatch):
+    from app import mail
+    monkeypatch.setattr(config, "can_mail", lambda: True)
+    monkeypatch.setattr(mail, "send", lambda *a: None)
+    c = site("a@example.com")
+    assert [c.post("/api/forgot", json={"email": "a@example.com"}).status_code for _ in range(4)] == [200, 200, 200, 429]
+    monkeypatch.setattr(mail, "send", lambda *a: 1 / 0)
+    c = site("b@example.com")
+    assert c.post("/api/forgot", json={"email": "b@example.com"}).status_code == 502

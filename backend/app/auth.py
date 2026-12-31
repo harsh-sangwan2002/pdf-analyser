@@ -8,9 +8,10 @@ import time
 
 from fastapi import HTTPException, Request, Response
 
-from . import config, db
+from . import config, db, mail
 
 COOKIE = "session"
+RESET_S = 3600  # how long a reset link works
 _N, _R, _P = 2**14, 8, 1
 _gate = threading.BoundedSemaphore(4)  # scrypt is deliberately slow; keep it from starving other requests
 
@@ -57,13 +58,17 @@ def current_user(req: Request) -> dict:
     return dict(r)
 
 
+def new_pw(pw: str) -> str:
+    if not 8 <= len(pw) <= 200:
+        raise HTTPException(422, "Use a password of at least 8 characters.")
+    return hash_pw(pw)
+
+
 def register(email: str, pw: str) -> int:
     email = email.strip().lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 254:
         raise HTTPException(422, "Enter a valid email address.")
-    if not 8 <= len(pw) <= 200:
-        raise HTTPException(422, "Use a password of at least 8 characters.")
-    h = hash_pw(pw)
+    h = new_pw(pw)
     with db.write() as c:
         if c.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
             raise HTTPException(409, "There is already an account with this email. Sign in instead.")
@@ -88,3 +93,39 @@ def login(email: str, pw: str, addr: str = "") -> int:
         db.hit_rate(every, 60, 600)
         raise HTTPException(401, "That email and password do not match.")
     return r["id"]
+
+
+def forgot(email: str, addr: str = "") -> None:
+    """Emails a reset link if there is such an account. The caller is told the same thing either way."""
+    email = email.strip().lower()
+    if not db.hit_rate("forgot-from:" + addr, 10, 3600) or not db.hit_rate("forgot:" + email, 3, 3600):
+        raise HTTPException(429, "Several reset links were just requested. Check your inbox and spam folder, or try again in an hour.")
+    r = db.conn().execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+    if not r:
+        return
+    token = secrets.token_urlsafe(32)
+    with db.write() as c:
+        c.execute("DELETE FROM resets WHERE expires<?", (time.time(),))
+        c.execute("INSERT INTO resets VALUES(?,?,?)", (_digest(token), r["id"], time.time() + RESET_S))
+    try:
+        # the token follows a "#", which browsers never send to a server, so it stays out of logs
+        mail.send(email, "Reset your PDF Analyser password",
+                  f"Someone asked to reset the password for your PDF Analyser account. To choose a new one, open this link within an hour:\n\n"
+                  f"{config.SITE_URL}/reset#{token}\n\nIf this was not you, ignore this email. Your password stays the same.\n")
+    except Exception as e:
+        print(f"Reset email not sent: {type(e).__name__}", flush=True)
+        raise HTTPException(502, "The email could not be sent. Try again in a few minutes.") from None
+
+
+def reset(token: str, pw: str) -> int:
+    """Sets a new password, once per link, and signs out every device."""
+    h, key = new_pw(pw), _digest(token)
+    with db.write() as c:
+        r = c.execute("SELECT r.user_id, u.email FROM resets r JOIN users u ON u.id=r.user_id WHERE r.token=? AND r.expires>?", (key, time.time())).fetchone()
+        if not r:
+            raise HTTPException(400, "This link has expired or was already used. Ask for a new one.")
+        c.execute("UPDATE users SET pw=? WHERE id=?", (h, r["user_id"]))
+        for table in ("resets", "sessions"):
+            c.execute(f"DELETE FROM {table} WHERE user_id=?", (r["user_id"],))
+        c.execute("DELETE FROM rates WHERE key=? OR substr(key,1,?)=?", ("login:" + r["email"], len(r["email"]) + 7, f"login:{r['email']}:"))  # wrong guesses no longer count
+    return r["user_id"]

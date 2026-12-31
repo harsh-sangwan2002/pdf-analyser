@@ -11,6 +11,10 @@
         {
           "source": "/d/(.*)",
           "destination": "/index.html"
+        },
+        {
+          "source": "/reset",
+          "destination": "/index.html"
         }
       ]
     },

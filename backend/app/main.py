@@ -79,7 +79,7 @@ def me(req: Request):
         user = auth.current_user(req)["email"]
     except HTTPException:
         user = None
-    return {"email": user, "ai": config.answers_by(), "signups": config.SIGNUPS_OPEN, "max_mb": config.MAX_UPLOAD_MB,
+    return {"email": user, "ai": config.answers_by(), "signups": config.SIGNUPS_OPEN, "reset": config.can_mail(), "max_mb": config.MAX_UPLOAD_MB,
             "cloud": config.CLOUD, "engine": config.engine() if config.answers_by() == "local" else None}
 
 
@@ -96,6 +96,29 @@ def register(body: Credentials, req: Request, resp: Response):
 @app.post("/api/login")
 def login(body: Credentials, req: Request, resp: Response):
     auth.start_session(resp, auth.login(body.email, body.password, auth.address(req)))
+    return {"ok": True}
+
+
+class Forgot(BaseModel):
+    email: str = Field(max_length=300)
+
+
+class Reset(BaseModel):
+    token: str = Field(max_length=100)
+    password: str = Field(max_length=300)
+
+
+@app.post("/api/forgot")
+def forgot(body: Forgot, req: Request):
+    if not config.can_mail():
+        raise HTTPException(503, "This site cannot send email yet, so passwords cannot be reset.")
+    auth.forgot(body.email, auth.address(req))
+    return {"ok": True}
+
+
+@app.post("/api/reset")
+def reset(body: Reset, resp: Response):
+    auth.start_session(resp, auth.reset(body.token, body.password))
     return {"ok": True}
 
 

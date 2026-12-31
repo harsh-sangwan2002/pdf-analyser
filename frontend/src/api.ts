@@ -30,7 +30,7 @@ export type Answer = {
   items?: Fact[]; fact?: string; passages?: Passage[]; suggestions?: string[]; unknown?: string; text?: string
   by?: 'claude' | 'local'; sources?: Source[]; note?: string
 }
-export type Me = { email: string | null; ai: 'claude' | 'local' | null; signups: boolean; max_mb: number; cloud: boolean; engine: 'mlx' | 'tuned' | null }
+export type Me = { email: string | null; ai: 'claude' | 'local' | null; signups: boolean; reset: boolean; max_mb: number; cloud: boolean; engine: 'mlx' | 'tuned' | null }
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }

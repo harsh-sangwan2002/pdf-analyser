@@ -90,7 +90,7 @@ Put an HTTPS proxy (Caddy, nginx, a cloud load balancer) in front, keep the `Hos
 
 ### Not included
 
-Email verification, password reset, and encryption of `data/` (use an encrypted disk). A locked PDF is stored unlocked after its password is entered. `SIGNUPS_OPEN=0` closes registration.
+Email verification and encryption of `data/` (use an encrypted disk). A locked PDF is stored unlocked after its password is entered. `SIGNUPS_OPEN=0` closes registration.
 
 ## Settings
 
@@ -105,6 +105,9 @@ Email verification, password reset, and encryption of `data/` (use an encrypted 
 | `LOCAL_MODEL` | `1` | `0` turns the local language model off |
 | `LLAMA_SERVER`, `LOCAL_ENGINE` | | Path to llama.cpp's `llama-server`, and `tuned` to use the fine-tuned model on a Mac too |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | | Keep the database in Turso instead of `data/` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | port 465 | The mail account that sends password reset links. Without one, "Forgot your password?" is not shown |
+| `MAIL_FROM` | `SMTP_USER` | The address those emails come from |
+| `SITE_URL` | `http://127.0.0.1:8000` | Address of your site, used in those emails. Required on Vercel |
 | `DATA_DIR`, `MODELS_DIR`, `HOST`, `PORT` | `data/`, `models/`, `127.0.0.1`, `8000` | |
 | `BRAIN_PORT` | `PORT` + 1 | The model process. Reachable only from this machine |
 

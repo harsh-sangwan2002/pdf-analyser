@@ -22,6 +22,20 @@ DB_URL = os.environ.get("TURSO_DATABASE_URL", "")
 DB_TOKEN = os.environ.get("TURSO_AUTH_TOKEN", "")
 BLOB_TOKEN = os.environ.get("BLOB_READ_WRITE_TOKEN", "") if CLOUD else ""
 
+# Password reset links go out through any mail account that speaks SMTP. Without one the site offers no reset.
+SMTP_HOST = os.environ.get("SMTP_HOST", "")
+SMTP_PORT = _int("SMTP_PORT", 465)
+SMTP_USER = os.environ.get("SMTP_USER", "")
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+MAIL_FROM = os.environ.get("MAIL_FROM", "") or SMTP_USER
+# Links are built from this and never from the request, whose host a stranger could choose
+SITE_URL = (os.environ.get("SITE_URL") or ("" if CLOUD else f"http://127.0.0.1:{PORT}")).rstrip("/")
+
+
+def can_mail() -> bool:
+    return bool(SMTP_HOST and MAIL_FROM and SITE_URL)
+
+
 MODELS_DIR = Path(os.environ.get("MODELS_DIR", ROOT / "models"))
 BRAIN_PORT = _int("BRAIN_PORT", PORT + 1)  # the language-model process; only reachable from this machine
 

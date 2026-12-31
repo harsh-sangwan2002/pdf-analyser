@@ -27,7 +27,8 @@ export function App() {
 
   if (error) return <main className="center"><Icon name="alert" size={28} /><p>{error}</p><button className="btn primary" onClick={() => { setError(''); load() }}>Try again</button></main>
   if (!me) return <Loading />
-  if (!me.email) return <Landing signups={me.signups} onDone={load} />
+  if (path === '/reset') return <NewPassword onDone={async () => { await load(); navigate('/') }} />
+  if (!me.email) return <Landing signups={me.signups} reset={me.reset} onDone={load} />
 
   const id = path.match(/^\/d\/([0-9a-f]{32})\/?$/)?.[1]
   const signOut = async () => { await api('/logout', { method: 'POST' }).catch(() => {}); navigate('/'); load() }
@@ -44,7 +45,7 @@ export function Brand() {
   return <span className="brand"><img src="/assets/icon.svg" width="28" height="28" alt="" />PDF Analyser</span>
 }
 
-function Landing({ signups, onDone }: { signups: boolean; onDone: () => Promise<void> }) {
+function Landing({ signups, reset, onDone }: { signups: boolean; reset: boolean; onDone: () => Promise<void> }) {
   const [creating, setCreating] = useState(signups)
   const show = (create: boolean) => { setCreating(create); document.querySelector<HTMLInputElement>('.auth input')?.focus() }
   return (
@@ -64,7 +65,7 @@ function Landing({ signups, onDone }: { signups: boolean; onDone: () => Promise<
               <li><Icon name="check" />Files stay private to your account</li>
             </ul>
           </div>
-          <Auth creating={creating} setCreating={signups ? setCreating : undefined} onDone={onDone} />
+          <Auth creating={creating} setCreating={signups ? setCreating : undefined} reset={reset} onDone={onDone} />
         </section>
         <section className="wrap"><Preview /></section>
       </main>
@@ -73,11 +74,11 @@ function Landing({ signups, onDone }: { signups: boolean; onDone: () => Promise<
   )
 }
 
-function Auth({ creating, setCreating, onDone }: { creating: boolean; setCreating?: (c: boolean) => void; onDone: () => Promise<void> }) {
+function Auth({ creating, setCreating, reset, onDone }: { creating: boolean; setCreating?: (c: boolean) => void; reset: boolean; onDone: () => Promise<void> }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [visible, setVisible] = useState(false)
-  useEffect(() => setError(''), [creating])
+  const [forgot, setForgot] = useState(false)
+  useEffect(() => { setError(''); setForgot(false) }, [creating])
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -87,18 +88,80 @@ function Auth({ creating, setCreating, onDone }: { creating: boolean; setCreatin
       await onDone()
     } catch (err) { setError((err as Error).message); setBusy(false) }
   }
+  if (forgot) return <Forgot onBack={() => setForgot(false)} />
   return (
     <form className="auth card" onSubmit={submit}>
       <h2>{creating ? 'Create your account' : 'Welcome back'}</h2>
       <p className="muted">{creating ? 'Free, and ready to use straight away.' : 'Sign in to see your documents.'}</p>
       <label className="field">Email<input name="email" type="email" autoComplete="username" placeholder="you@example.com" required /></label>
-      <label className="field">Password
-        <span className="reveal"><input name="password" type={visible ? 'text' : 'password'} autoComplete={creating ? 'new-password' : 'current-password'} minLength={creating ? 8 : undefined} placeholder={creating ? 'At least 8 characters' : ''} required />
-          <button type="button" className="link" onClick={() => setVisible(!visible)} aria-pressed={visible}>{visible ? 'Hide' : 'Show'}</button></span></label>
+      <Password fresh={creating} />
       {error && <p className="alert" role="alert">{error}</p>}
       <button className="btn primary wide" disabled={busy}>{busy ? 'One moment…' : creating ? 'Create account' : 'Sign in'}</button>
+      {reset && !creating && <p className="switch"><button type="button" className="link" onClick={() => setForgot(true)}>Forgot your password?</button></p>}
       {setCreating && <p className="switch">{creating ? 'Already have an account?' : 'New here?'} <button type="button" className="link" onClick={() => setCreating(!creating)}>{creating ? 'Sign in' : 'Create an account'}</button></p>}
     </form>
+  )
+}
+
+function Password({ fresh, label = 'Password' }: { fresh: boolean; label?: string }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <label className="field">{label}
+      <span className="reveal"><input name="password" type={visible ? 'text' : 'password'} autoComplete={fresh ? 'new-password' : 'current-password'} minLength={fresh ? 8 : undefined} placeholder={fresh ? 'At least 8 characters' : ''} required />
+        <button type="button" className="link" onClick={() => setVisible(!visible)} aria-pressed={visible}>{visible ? 'Hide' : 'Show'}</button></span></label>
+  )
+}
+
+function Forgot({ onBack }: { onBack: () => void }) {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState('')
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const email = String(new FormData(e.currentTarget).get('email'))
+    setBusy(true); setError('')
+    try { await api('/forgot', { method: 'POST', body: { email } }); setSent(email) } catch (err) { setError((err as Error).message) }
+    setBusy(false)
+  }
+  const back = <p className="switch"><button type="button" className="link" onClick={onBack}>Back to sign in</button></p>
+  if (sent) return <div className="auth card" role="status"><h2>Check your email</h2><p className="muted">If {sent} has an account, a link to choose a new password is on its way. It works for one hour. Look in your spam folder too.</p>{back}</div>
+  return (
+    <form className="auth card" onSubmit={submit}>
+      <h2>Reset your password</h2>
+      <p className="muted">Enter your email and we’ll send you a link to choose a new one.</p>
+      <label className="field">Email<input name="email" type="email" autoComplete="username" placeholder="you@example.com" autoFocus required /></label>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <button className="btn primary wide" disabled={busy}>{busy ? 'One moment…' : 'Send the link'}</button>
+      {back}
+    </form>
+  )
+}
+
+/** Where the emailed link leads. The part after "#" proves who is asking and is never sent when the page loads. */
+function NewPassword({ onDone }: { onDone: () => Promise<void> }) {
+  const [token] = useState(location.hash.slice(1))
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => history.replaceState(null, '', '/reset'), [])  // keep the link out of the address bar and history
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const password = new FormData(e.currentTarget).get('password')
+    setBusy(true); setError('')
+    try { await api('/reset', { method: 'POST', body: { token, password } }); await onDone() } catch (err) { setError((err as Error).message); setBusy(false) }
+  }
+  const home = <p className="switch"><button type="button" className="link" onClick={() => navigate('/')}>Back to the start</button></p>
+  if (!token) return <main className="center"><div className="auth card"><h2>This link is incomplete</h2><p className="muted">Open the newest link from your email again, or ask for another one.</p>{home}</div></main>
+  return (
+    <main className="center">
+      <form className="auth card" onSubmit={submit}>
+        <h2>Choose a new password</h2>
+        <p className="muted">You’ll be signed out everywhere else.</p>
+        <Password fresh label="New password" />
+        {error && <p className="alert" role="alert">{error}</p>}
+        <button className="btn primary wide" disabled={busy}>{busy ? 'One moment…' : 'Save and sign in'}</button>
+        {home}
+      </form>
+    </main>
   )
 }
 
