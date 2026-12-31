@@ -19,7 +19,7 @@ Needs [uv](https://docs.astral.sh/uv/) and Node.js 22+. Opens on http://127.0.0.
 
 | | Runs | Good for |
 |---|---|---|
-| **Small model** (Qwen3 0.6B) | On any processor, through llama.cpp. Used by the live site and the Docker image | Short, direct questions, at no cost |
+| **Fine-tuned small model** (Qwen3 0.6B) | On any processor, through llama.cpp. Used by the live site and the Docker image | Short, direct questions, at no cost |
 | **Qwen3.5 2B** (default on Apple Silicon) | On this computer. No document text leaves it | Trying it out, a few people, private files |
 | **Claude** | Anthropic's API | Many people at once, long or difficult documents, answers you need to rely on |
 | None | | Statement questions, lookups and search still work; other questions show the closest passages |
@@ -41,7 +41,16 @@ Claude is used as soon as there are credentials (`ANTHROPIC_API_KEY` in `.env`, 
 | first, encyclopedia articles | 55.2% | **60.8%** |
 | in the first five, encyclopedia articles | 88.8% | **91.5%** |
 
+**Answer model.** Writes the reply from the passages that were found. Tested on 120 questions about documents it never saw in training, 80 that the text answers and 40 that it does not. Both models are compressed the same way (Q4_K_M):
 
+| | Original | Fine-tuned |
+|---|---|---|
+| Gives an answer when the text has one | 27.5% | **96.3%** |
+| Says so when the text has no answer | **100%** | 92.5% |
+| Answers containing a figure that is not in the text | 0% | 0% |
+| Word overlap with the answer a person wrote (0 to 1) | 0.17 | **0.52** |
+
+The original is cautious because it turns down most questions, including easy ones. Giving an answer is not the same as being right: this is a very small model and it still misreads some passages, so every answer links to its page.
 
 Training data: [MultiDoc2Dial](https://doc2dial.github.io/multidoc2dial/), [Dolly 15k](https://huggingface.co/datasets/databricks/databricks-dolly-15k) (CC BY-SA 3.0) and [SQuAD 2.0](https://rajpurkar.github.io/SQuAD-explorer/) (CC BY-SA 4.0). No uploaded document is ever used for training. The prepared sets can be downloaded as [training-data.zip](../../releases/tag/training-data-1). The base models are [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) (MIT) and [Qwen3 0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) (Apache 2.0).
 
@@ -49,7 +58,7 @@ Training data: [MultiDoc2Dial](https://doc2dial.github.io/multidoc2dial/), [Doll
 cd training && uv sync
 .venv/bin/python prepare.py                      # download the data and build the training sets
 .venv/bin/python train_search.py                 # about 15 minutes on an 8 GB Mac
-.venv/bin/python train_answers.py --minutes 20   # Apple silicon only
+.venv/bin/python train_answers.py --minutes 30   # Apple silicon only
 ```
 
 [train_answers.py](training/train_answers.py) explains how to pack the answer model for llama.cpp and compare it with the original.
@@ -94,7 +103,7 @@ Email verification, password reset, and encryption of `data/` (use an encrypted 
 | `AI_QUESTIONS_PER_HOUR` | 60 | Per user, to cap Claude costs |
 | `CLAUDE_MODEL`, `CLAUDE_EFFORT` | `claude-opus-5-6`, `low` | |
 | `LOCAL_MODEL` | `1` | `0` turns the local language model off |
-| `LLAMA_SERVER`, `LOCAL_ENGINE` | | Path to llama.cpp's `llama-server`, and `tuned` to use the small model on a Mac too |
+| `LLAMA_SERVER`, `LOCAL_ENGINE` | | Path to llama.cpp's `llama-server`, and `tuned` to use the fine-tuned model on a Mac too |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | | Keep the database in Turso instead of `data/` |
 | `DATA_DIR`, `MODELS_DIR`, `HOST`, `PORT` | `data/`, `models/`, `127.0.0.1`, `8000` | |
 | `BRAIN_PORT` | `PORT` + 1 | The model process. Reachable only from this machine |

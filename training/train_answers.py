@@ -2,9 +2,10 @@
 
     python train_answers.py --minutes 20                      train a LoRA and merge it into out/answer/merged
     python train_answers.py --pack LLAMA_SRC LLAMA_BIN        turn the merged and the original model into .gguf files
-    python train_answers.py --compare LLAMA_BIN               ask both models the held-out questions and score them
+    ../backend/.venv/bin/python train_answers.py --compare LLAMA_BIN    ask both models the held-out questions and score them
 
 LLAMA_SRC is the llama.cpp source folder and LLAMA_BIN the folder with its programs. Training needs an Apple silicon Mac.
+Scoring runs the site's own checks, so it uses the backend's Python environment.
 """
 import argparse
 import json

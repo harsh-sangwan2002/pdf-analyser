@@ -1,6 +1,6 @@
 """Downloads the models the site runs itself. `python -m app.models`
 
-The search model is our own fine-tuned version (see training/). Both are published as a release of this repository.
+The search and answer models are our own fine-tuned versions (see training/), published as a release of this repository.
 """
 import hashlib
 import os
@@ -16,7 +16,7 @@ VERSION = "tuned-1"
 FILES = {  # where it goes: (name in the release, SHA-256)
     "embed/onnx/model_int8.onnx": ("search-int8.onnx", "269bc04056a11293ec88bfb5db74e2b3618c7c2eea888fa631173faa85a7f014"),
     "embed/tokenizer.json": ("search-tokenizer.json", "10253fcbc5f8c24e4e9a90c365ff2f3fb42a69a19011be3fbac7f9c870b9e06d"),
-    "answer/answer.gguf": ("answer-original-q4.gguf", "b3636b028481824823a2bc308852c2b5e739e1acd4a21459a9240c5e2ca3c301"),
+    "answer/answer.gguf": ("answer-q4.gguf", "e8ff459e21270ef15ddc2d62969a44a8cc63b2dea4648f6e1184f858d5f4ac99"),
 }
 CHAT = ("mlx-community/Qwen3.5-2B-MLX-4bit", "93760be4f1f69842a46bc13dbdc0f19e291392a3", ["*.json", "*.jinja", "*.safetensors"])
 
@@ -44,7 +44,7 @@ def main() -> None:
             fetch(where)
         (config.MODELS_DIR / "embed" / "VERSION").write_text(VERSION)
     if config.LLAMA_SERVER and not (config.MODELS_DIR / "answer" / "answer.gguf").exists():
-        print("Downloading the answer model (484 MB)...", flush=True)
+        print("Downloading the answer model (397 MB)...", flush=True)
         fetch("answer/answer.gguf")
     apple = sys.platform == "darwin" and platform.machine() == "arm64"
     if apple and not config.claude_ready() and not config.LLAMA_SERVER and not (config.MODELS_DIR / "chat" / "model.safetensors").exists():
